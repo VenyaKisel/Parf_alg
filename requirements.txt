@@ -1,0 +1,10 @@
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+imbalanced-learn
+ripser
+persim
+notebook
+pytest
