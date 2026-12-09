@@ -1,8 +1,8 @@
 import numpy as np
 
-from parfenov.core import (
+from Base.core import (
     PAPER,
-    ParfenovConfig,
+    BaseConfig,
     build_clusters,
     cluster_quotas,
     inspect_trial,
@@ -26,7 +26,7 @@ def test_degenerate_system():
     # Минимум нормы в редуцированной системе даёт отрицательный опорный вес.
     square = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     interior = np.array([[0.05, 0.05]])
-    assert inspect_trial(square, interior, ParfenovConfig(resolve_degenerate=False)) == (False, True)
+    assert inspect_trial(square, interior, BaseConfig(resolve_degenerate=False)) == (False, True)
     assert inspect_trial(square, interior, PAPER) == (True, True)
 
 

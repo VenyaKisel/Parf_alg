@@ -15,14 +15,11 @@ def finite_diagram(points, dimension=1): # points is array of coordinates
 
 
 def significant(bars, minimum):
-    return bars[(bars[:, 1] - bars[:, 0]) >= minimum] # which interval is important: 
-                                                      # bars[:, 1] - bars[:, 0] count lifetime (death - birth), 
-                                                      # for each str 
+    return bars[lifetimes(bars) >= minimum] 
 
 
 def lifetimes(bars):
-    return np.sort(bars[:, 1] - bars[:, 0])[::-1] # count lifetime and sorting decrease
-                                                  # -> return lifetime of the most stable cycle
+    return bars[:, 1] - bars[:, 0] 
 
 def diagram_distance(first, second):
     if len(first) and len(second):

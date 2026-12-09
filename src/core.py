@@ -1,5 +1,3 @@
-"""Построение кластеров и генерация точек по Парфенову."""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,7 +7,7 @@ from scipy.spatial.distance import cdist
 
 
 @dataclass(frozen=True)
-class ParfenovConfig:
+class BaseConfig:
     xi: float = 1e-7  # limit for future point
     zeta: float = 1e-9  # min residual for negative coefs
     max_size: int | None = None  # дополнительное ограничение эксперимента
@@ -23,7 +21,7 @@ class ParfenovConfig:
             raise ValueError("max_size должен быть положительным целым числом")
 
 
-PAPER = ParfenovConfig()
+PAPER = BaseConfig()
 
 
 def as_cloud(points, name):
