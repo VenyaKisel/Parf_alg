@@ -10,8 +10,8 @@ from sklearn.svm import SVC
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .core import build_clusters, draw_points
-from .filters import finite_diagram, geometry_reference, lifetimes, significant, topology_filter
+from core import build_clusters, draw_points
+from filters import finite_diagram, geometry_reference, lifetimes, significant, topology_filter
 
 SEEDS = (13, 42, 73, 101, 202)
 TRAIN_SIZES = {"breast_cancer": (50, 140), "wine": (20, 42), "digits": (45, 120)}
