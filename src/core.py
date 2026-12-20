@@ -53,48 +53,44 @@ def point_in_hull_lp(point, vertices, tol=1e-7):
     return np.linalg.norm(centered @ weights - (point - vertices[-1])) < tol
 
 
-def pdf_witness(matrix, rhs, coefficients, cfg):
-    """Шаги 4б–4в. Последняя вершина остаётся опорой при редукциях."""
-    active = np.arange(matrix.shape[1])
+def pdf_witness(Q_hat, c2_hat, coefficients, cfg):
+    active = np.arange(Q_hat.shape[1])
     while len(active) > 1:
-        keep = coefficients >= -cfg.zeta
-        if keep.all():
+        neg = coefficients < 0
+        if not neg.any():
             break
-        # Если все коэффициенты отрицательны, оставляем ближайший к нулю
-        # для предписанной в PDF последней проверки двух вершин.
-        if not keep.any():
-            keep[np.argmax(coefficients)] = True
-        active = active[keep]
-        coefficients = np.linalg.lstsq(matrix[:, active], rhs, rcond=None)[0]
+        if neg.all():
+            active = active[[int(np.argmax(coefficients))]]
+        else:
+            active = active[~neg]
+        coefficients = np.linalg.lstsq(Q_hat[:, active], c2_hat, rcond=None)[0]
 
-    weights = np.r_[coefficients, 1.0 - coefficients.sum()]
-    if weights.min() < -cfg.zeta or abs(weights.sum() - 1) > cfg.zeta:
+    anchor_weight = 1.0 - coefficients.sum()
+    if min(coefficients.min(), anchor_weight) < -cfg.zeta:
         return False
-    weights = np.maximum(weights, 0)
-    weights /= weights.sum()
-    return np.linalg.norm(matrix[:, active] @ weights[:-1] - rhs) < cfg.xi
 
+    return np.linalg.norm(Q_hat[:, active] @ coefficients - c2_hat) < cfg.xi
 
 def inspect_trial(vertices, majority, cfg):
     """Вернуть (есть свидетель из C₂, система (4) недоопределена)."""
     anchor = vertices[-1] # last vert in system 
-    matrix = (vertices[:-1] - anchor).T # build the matrix of vertices
-    # Один SVD даёт и псевдообратное действие для всех RHS, и численный ранг.
-    left, singular, right_t = np.linalg.svd(matrix, full_matrices=False) # build the SVD-decomposition for find coef-s 
+    Q_hat = (vertices[:-1] - anchor).T # build the Q_hat of vertices
+    # Один SVD даёт и псевдообратное действие для всех c2_hat, и численный ранг.
+    left, singular, right_t = np.linalg.svd(Q_hat, full_matrices=False) # build the SVD-decomposition for find coef-s 
     # for another points
-    # use deficient=True mean rank(matrix[v_i]) < count(matrix.shape[1])
-    threshold = np.finfo(float).eps * max(matrix.shape) * singular[0]
+    # use deficient=True mean rank(Q_hat[v_i]) < count(Q_hat.shape[1])
+    threshold = np.finfo(float).eps * max(Q_hat.shape) * singular[0]
     rank = int(np.count_nonzero(singular > threshold))
-    deficient = rank < matrix.shape[1]
+    deficient = rank < Q_hat.shape[1]
     inside_box = np.all(
         (majority >= vertices.min(axis=0) - cfg.xi) & (majority <= vertices.max(axis=0) + cfg.xi),
         axis=1,
     ) # delete points with this takes
     possible = majority[inside_box]
-    rhs = possible - anchor # build the right part of equation
-    estimates = ((rhs @ left[:, :rank]) / singular[:rank]) @ right_t[:rank]
-    for point, point_delta, coefficients in zip(possible, rhs, estimates):
-        if pdf_witness(matrix, point_delta, coefficients, cfg):
+    c2_hat = possible - anchor # build the right part of equation
+    estimates = ((c2_hat @ left[:, :rank]) / singular[:rank]) @ right_t[:rank]
+    for point, point_delta, coefficients in zip(possible, c2_hat, estimates):
+        if pdf_witness(Q_hat, point_delta, coefficients, cfg):
             return True, deficient
         if deficient and cfg.resolve_degenerate:
             if point_in_hull_lp(point, vertices, cfg.xi):
@@ -131,7 +127,7 @@ def build_clusters(minority, majority, cfg=PAPER):
         while candidates.any() and (cfg.max_size is None or len(cluster) < cfg.max_size): # "while" with nearest free point
             index = int(np.argmin(np.where(candidates, nearest, np.inf)))
             candidates[index] = False
-            unsafe, deficient = inspect_trial(minority[cluster + [index]], majority, cfg) # check the points: rank of matrix etc.
+            unsafe, deficient = inspect_trial(minority[cluster + [index]], majority, cfg) # check the points: rank of Q_hat etc.
             if unsafe:
                 continue
             cluster.append(index)
