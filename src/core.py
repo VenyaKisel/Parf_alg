@@ -52,25 +52,26 @@ def point_in_hull_lp(point, vertices, tol=1e-7):
     weights /= weights.sum()
     return np.linalg.norm(centered @ weights - (point - vertices[-1])) < tol
 
-
 def pdf_witness(Q_hat, c2_hat, coefficients, cfg):
     active = np.arange(Q_hat.shape[1])
     while len(active) > 1:
-        neg = coefficients < 0
+        neg = coefficients < -cfg.zeta
         if not neg.any():
             break
         if neg.all():
-            active = active[[int(np.argmax(coefficients))]]
-        else:
-            active = active[~neg]
-        coefficients = np.linalg.lstsq(Q_hat[:, active], c2_hat, rcond=None)[0]
-
+            return False
+        active = active[~neg]
+        coefficients = np.linalg.lstsq(
+            Q_hat[:, active], c2_hat, rcond=None
+        )[0]
     anchor_weight = 1.0 - coefficients.sum()
     if min(coefficients.min(), anchor_weight) < -cfg.zeta:
         return False
-
-    return np.linalg.norm(Q_hat[:, active] @ coefficients - c2_hat) < cfg.xi
-
+    return np.linalg.norm(
+        Q_hat[:, active] @ coefficients - c2_hat
+    ) < cfg.xi
+    
+    
 def inspect_trial(vertices, majority, cfg):
     """Вернуть (есть свидетель из C₂, система (4) недоопределена)."""
     anchor = vertices[-1] # last vert in system 
@@ -146,8 +147,13 @@ def cluster_quotas(plan, count, include_singletons=True):
         raise ValueError("count должен быть неотрицательным целым числом")
     eligible = np.array([include_singletons or len(ids) > 1 for ids in plan.members])
     quotas = np.zeros(len(plan.members), dtype=int)
-    if count == 0 or not eligible.any():
+    if count == 0:
         return quotas
+
+    if not eligible.any():
+        raise ValueError(
+            "Нет кластеров, пригодных для генерации"
+        )
     distances = plan.distances[eligible]
     inverse = distances.min() / distances  # пропорционально 1/d без переполнения
     ideal = count * inverse / inverse.sum()
